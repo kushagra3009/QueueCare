@@ -6,6 +6,7 @@ __pycache__/
 backups/
 data/
 deploy/
+docs/
 scripts/
 tests/
 *.sqlite3

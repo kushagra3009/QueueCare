@@ -9,3 +9,4 @@ backups/
 *.db
 .env
 .env.*
+!.env.example
