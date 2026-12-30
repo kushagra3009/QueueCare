@@ -6,10 +6,11 @@ QueueCare is a multi-clinic patient queue and reception management web applicati
 
 - `server.py` — Application entrypoint (`create_app()` and `main()`).
 - `queuecare/` — Backend package:
-  - `config.py` — Environment configuration (`PORT`, `QUEUECARE_HOST`, `QUEUECARE_DATA_DIR`, `QUEUECARE_SETUP_KEY`, `QUEUECARE_TRUST_PROXY`, `QUEUECARE_SECURE_COOKIES`, rate limits, WhatsApp & SMS settings).
+  - `config.py` — Environment configuration (`PORT`, `QUEUECARE_HOST`, `DATABASE_URL`, `QUEUECARE_DATA_DIR`, `QUEUECARE_SETUP_KEY`, `QUEUECARE_TRUST_PROXY`, `QUEUECARE_SECURE_COOKIES`, rate limits, WhatsApp & SMS settings). Automatically defaults host to `0.0.0.0` when `RENDER` is set.
   - `validation.py` — Strict input validation with structured `errorCode` keys, fixed `+91` Indian mobile validation (`[6-9]\d{9}`), slug safety, visit-date range validation, shift & fee validation, and 4-digit PIN strength rules.
   - `security.py` — `scrypt` PIN hashing, SHA-256 session tokens, constant-time comparisons, and SQLite-backed persistent sliding-window rate limiting with progressive lockouts.
-  - `db.py` — `RegistryStore` (`data/registry.sqlite3`) and isolated per-clinic `ClinicStore` (`data/clinics/<slug>.sqlite3`) with WAL mode, `BEGIN IMMEDIATE` transactions, shift-scoped wait estimates, multi-day bookings (today + 3 days), clinic holidays, fee/visit notes, stale past-day auto-closure, CSV export with formula-injection protection, online `.backup()` snapshots, and non-destructive legacy migration.
+  - `db.py` — Default local storage: `RegistryStore` (`data/registry.sqlite3`) and isolated per-clinic `ClinicStore` (`data/clinics/<slug>.sqlite3`) with WAL mode, `BEGIN IMMEDIATE` transactions, shift-scoped wait estimates, multi-day bookings (today + 3 days), clinic holidays, fee/visit notes, stale past-day auto-closure, CSV export with formula-injection protection, online `.backup()` snapshots, and non-destructive legacy migration.
+  - `pg_db.py` — Optional PostgreSQL schema-per-tenant backend (`PgRegistryStore`, `PgClinicStore`, `PgRateLimiter`), activated automatically whenever `DATABASE_URL` is set, giving each clinic its own isolated PostgreSQL schema (`clinic_<slug>_<hash>`) while preserving portable `.sqlite3` backup exports.
   - `events.py` — In-process Server-Sent Events (`SSE`) broker pushing real-time queue updates to connected browsers.
   - `qr.py` — Pure-Python ISO/IEC 18004 Byte-mode QR code SVG generator (Versions 1–6, EC Level M).
   - `whatsapp.py` — Meta WhatsApp Business Cloud API template sender with delivery/error reporting and graceful unconfigured mode.
@@ -56,11 +57,22 @@ To enable automated WhatsApp Cloud API notifications, set:
 To enable automated SMS fallback for feature-phone patients, set:
 - `SMS_WEBHOOK_URL`, `SMS_API_KEY`, and optional `SMS_SENDER_ID` (`QUECAR`), `SMS_PROVIDER`.
 
-## Production Deployment Requirements (Not Yet Configured)
+## Free Cloud Deployment (Render + Neon PostgreSQL, ₹0)
 
-Running locally in VS Code does **not** make QueueCare ready for public production traffic. Before deploying for real clinics and patients, configure:
+To host QueueCare permanently on the internet without paying or losing data when a free container restarts, use **Neon** (free PostgreSQL database, no credit card) + **Render** (free Python web service via `render.yaml`, no credit card):
 
-1. **Hosting & Reverse Proxy with HTTPS/TLS**: Deploy behind Nginx or Caddy using `deploy/Caddyfile.example` or `deploy/nginx.conf.example`, and set `QUEUECARE_TRUST_PROXY=1` and `QUEUECARE_SECURE_COOKIES=1`.
+1. Create a free PostgreSQL database at [neon.tech](https://neon.tech) and copy its pooled/direct `DATABASE_URL` connection string (`postgresql://...`).
+2. Create a free account at [render.com](https://render.com), connect your GitHub repository, and choose **New → Blueprint** (it reads `render.yaml` and `requirements.txt` automatically).
+3. Paste your Neon `DATABASE_URL` when Render prompts for it, and deploy.
+   - `QUEUECARE_HOST=0.0.0.0`, `QUEUECARE_TRUST_PROXY=1`, `QUEUECARE_SECURE_COOKIES=1`, and an auto-generated `QUEUECARE_SETUP_KEY` are preconfigured in `render.yaml`.
+   - Find the generated `QUEUECARE_SETUP_KEY` in Render → **Environment** before opening `/new-clinic` to invite/register clinics.
+   - Note: Render's free web tier sleeps after 15 minutes of inactivity (~30–50s cold wake-up), while all clinic data stays safely persisted in Neon PostgreSQL.
+
+## Production Deployment Requirements (Self-Hosted / Live Messaging)
+
+Running locally in VS Code does **not** make QueueCare ready for public production traffic. When self-hosting or going live for real clinics and patients, configure:
+
+1. **Hosting & Reverse Proxy with HTTPS/TLS**: Either deploy on Render (HTTPS built in) with `DATABASE_URL`, or self-host behind Nginx/Caddy using `deploy/Caddyfile.example` or `deploy/nginx.conf.example`, setting `QUEUECARE_TRUST_PROXY=1` and `QUEUECARE_SECURE_COOKIES=1`.
 2. **Clinic Registration Gate**: Set `QUEUECARE_SETUP_KEY=<strong-secret>` in production so unauthorized users cannot create clinics on `/new-clinic` without an invite code.
-3. **Scheduled Off-Host Backups**: Schedule `python scripts/backup_clinics.py --keep 30` via cron / Task Scheduler and sync `backups/scheduled/` to off-host storage.
+3. **Backups**: For local/self-hosted SQLite, schedule `python scripts/backup_clinics.py --keep 30` and sync `backups/scheduled/` off-host. On Neon/Postgres, download per-clinic `.sqlite3` snapshots from Reception Settings and configure Neon snapshots/backups.
 4. **Live Messaging Accounts**: Real Meta Business verification, approved WhatsApp templates, and DLT-registered Indian SMS sender/templates.

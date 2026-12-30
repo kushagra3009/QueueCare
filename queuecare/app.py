@@ -21,6 +21,7 @@ from .db import (
     StoreError,
 )
 from .events import ClinicEventBroker
+from .pg_db import PgRateLimiter, PgRegistryStore
 from .qr import render_qr_svg
 from .security import SlidingWindowRateLimiter
 from .sms import SmsClient
@@ -89,24 +90,43 @@ class QueueCareApplication:
         *,
         whatsapp_client: WhatsAppClient | None = None,
         sms_client: SmsClient | None = None,
+        registry: object | None = None,
+        rate_limiter: object | None = None,
     ) -> None:
         self.config = config
         self.static_dir = (config.root_dir / "static").resolve()
-        self.registry = RegistryStore(
-            registry_path=config.registry_path,
-            clinics_dir=config.clinics_dir,
-            data_dir=config.data_dir,
-            legacy_db_path=config.legacy_db_path,
-            session_ttl_seconds=config.session_ttl_seconds,
-            default_timezone=config.default_timezone,
-        )
+        if registry is not None:
+            self.registry = registry  # type: ignore[assignment]
+        elif config.database_url:
+            self.registry = PgRegistryStore(
+                dsn=config.database_url,
+                session_ttl_seconds=config.session_ttl_seconds,
+                default_timezone=config.default_timezone,
+            )
+        else:
+            self.registry = RegistryStore(
+                registry_path=config.registry_path,
+                clinics_dir=config.clinics_dir,
+                data_dir=config.data_dir,
+                legacy_db_path=config.legacy_db_path,
+                session_ttl_seconds=config.session_ttl_seconds,
+                default_timezone=config.default_timezone,
+            )
         self.registry.initialize()
         self.whatsapp = whatsapp_client or WhatsAppClient(config.whatsapp)
         self.sms = sms_client or SmsClient(config.sms)
         self.events = ClinicEventBroker()
-        self.rate_limiter = SlidingWindowRateLimiter(
-            config.rate_limit_window_seconds, db_path=config.registry_path
-        )
+        if rate_limiter is not None:
+            self.rate_limiter = rate_limiter  # type: ignore[assignment]
+        elif config.database_url:
+            self.rate_limiter = PgRateLimiter(
+                config.database_url,
+                config.rate_limit_window_seconds,
+            )
+        else:
+            self.rate_limiter = SlidingWindowRateLimiter(
+                config.rate_limit_window_seconds, db_path=config.registry_path
+            )
 
     def make_handler(self) -> type[BaseHTTPRequestHandler]:
         app = self

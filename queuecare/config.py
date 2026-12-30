@@ -61,6 +61,7 @@ class AppConfig:
     default_timezone: str
     whatsapp: WhatsAppConfig
     sms: SmsConfig = SmsConfig()
+    database_url: str = ""
     setup_key: str = ""
     trust_proxy: bool = False
     secure_cookies: bool = False
@@ -99,13 +100,14 @@ class AppConfig:
             timeout_seconds=max(2, min(30, int(os.environ.get("SMS_TIMEOUT_SECONDS", "10")))),
         )
 
+        default_host = "0.0.0.0" if os.environ.get("RENDER") else "127.0.0.1"
         return cls(
             root_dir=root_dir.resolve(),
             data_dir=data_dir,
             registry_path=registry_path,
             clinics_dir=clinics_dir,
             legacy_db_path=legacy_db_path,
-            host=os.environ.get("QUEUECARE_HOST", "127.0.0.1").strip() or "127.0.0.1",
+            host=os.environ.get("QUEUECARE_HOST", default_host).strip() or default_host,
             port=int(os.environ.get("PORT", "8000")),
             session_ttl_seconds=max(300, int(os.environ.get("QUEUECARE_SESSION_TTL", "28800"))),
             rate_limit_window_seconds=max(
@@ -123,6 +125,7 @@ class AppConfig:
             or "Asia/Kolkata",
             whatsapp=wa,
             sms=sms,
+            database_url=os.environ.get("DATABASE_URL", "").strip(),
             setup_key=os.environ.get("QUEUECARE_SETUP_KEY", "").strip(),
             trust_proxy=_env_bool("QUEUECARE_TRUST_PROXY", False),
             secure_cookies=_env_bool("QUEUECARE_SECURE_COOKIES", False),
