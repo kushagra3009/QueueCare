@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Clinic QR Poster | QueueCare</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <div class="wrap">
+    <div class="actions-row no-print" style="justify-content:space-between;padding-top:16px;">
+      <a class="btn ghost sm" id="backReceptionLink" href="#">&larr; Back to reception</a>
+      <button class="btn primary sm" id="printPosterBtn" type="button">Print QR Poster</button>
+    </div>
+
+    <article class="card poster-card">
+      <div class="kicker">QueueCare · Digital Token</div>
+      <h1 id="posterClinicName" style="margin-top:8px;">Loading clinic...</h1>
+      <p class="muted" id="posterDoctor" style="margin:6px 0 0;">—</p>
+      <p class="small" id="posterHours" style="font-weight:700;margin:6px 0 0;">—</p>
+
+      <div class="qr-frame">
+        <img id="posterQrImg" src="" alt="Scan to book token">
+      </div>
+
+      <div style="font-size:22px;font-weight:800;color:var(--teal-deep);" id="posterCodeText">
+        Clinic Code: —
+      </div>
+      <div class="xs muted" id="posterUrlText" style="margin-top:4px;word-break:break-all;">—</div>
+
+      <div class="rule"></div>
+
+      <div style="text-align:left;display:grid;gap:8px;font-size:14px;">
+        <div><strong>1. स्कैन करें / Scan QR:</strong> फोन के कैमरे से ऊपर का कोड स्कैन करें।</div>
+        <div><strong>2. टोकन लें / Book Token:</strong> अपना नाम और +91 मोबाइल नंबर डालें।</div>
+        <div><strong>3. बारी आने पर आएं / Wait for Turn:</strong> मंजूरी मिलने पर अपनी बारी घर से देखें।</div>
+      </div>
+    </article>
+  </div>
+  <script src="/assets/common.js" defer></script>
+  <script src="/assets/poster.js" defer></script>
+</body>
+</html>

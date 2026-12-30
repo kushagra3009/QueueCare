@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>QueueCare | Care without the wait</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="nav">
+      <a class="logo" href="/"><span class="mark">&#10035;</span><span>QueueCare</span></a>
+      <nav class="nav-links">
+        <button class="lang-btn" id="langToggleBtn" type="button">हिन्दी</button>
+        <a class="btn primary sm" id="navNewClinicBtn" href="/new-clinic">Register clinic</a>
+      </nav>
+    </header>
+
+    <section class="hero">
+      <div>
+        <div class="kicker" id="pKicker">More care. Less waiting.</div>
+        <h1 id="pHeading">Care without the wait.</h1>
+        <p id="pSub">Request your clinic token from home, see live queue updates on your phone, and avoid crowded waiting rooms.</p>
+      </div>
+    </section>
+
+    <div class="grid-equal">
+      <article class="card">
+        <h3 id="findTitle">Open your clinic</h3>
+        <p class="muted small" id="findHint">Enter the Clinic Code given by your doctor or reception (for example <strong>1001</strong>).</p>
+        <form id="lookupForm" class="form-grid">
+          <div class="field full">
+            <label for="lookupSlug" id="lookupLabel">Clinic Code or Link Name</label>
+            <input id="lookupSlug" class="big-input" required maxlength="40" placeholder="1001">
+          </div>
+          <div class="field full">
+            <div class="actions-row">
+              <button class="btn primary" id="openPatientBtn" type="submit">Book token / टोकन लें</button>
+              <button class="btn soft" type="button" id="openReceptionBtn">Reception login</button>
+            </div>
+          </div>
+        </form>
+        <div id="lookupMsg" class="field-error"></div>
+
+        <div id="defaultClinicCard" class="banner hidden"></div>
+      </article>
+
+      <article class="card">
+        <h3 id="createCardTitle">For clinic owners</h3>
+        <p class="muted small" id="createCardSub">Start a digital queue for your clinic in 1 minute. You get your own clinic code, patient booking link, and reception desk.</p>
+        <ul class="small muted" id="createBullets">
+          <li>Simple 4–6 digit <strong>Clinic Code</strong> for patients</li>
+          <li>Works in <strong>English and हिन्दी</strong> on basic phones</li>
+          <li>Private booking status link for every patient</li>
+          <li>Reception can add walk-in or phone-call patients too</li>
+        </ul>
+        <div class="actions-row">
+          <a class="btn primary" id="createClinicCta" href="/new-clinic">Set up a new clinic &rarr;</a>
+        </div>
+      </article>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+  <script src="/assets/common.js" defer></script>
+  <script src="/assets/portal.js" defer></script>
+</body>
+</html>

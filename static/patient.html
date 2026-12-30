@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0e7c7b">
+  <title>Booking Status | QueueCare</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <div class="wrap narrow">
+    <header class="nav">
+      <a class="logo" href="/"><span class="mark">&#10035;</span><span>QueueCare</span></a>
+      <nav class="nav-links">
+        <button class="lang-btn" id="langToggleBtn" type="button">हिन्दी</button>
+        <a class="btn soft sm" id="backToClinicLink" href="#">Clinic queue</a>
+      </nav>
+    </header>
+
+    <div id="connBanner" class="conn-banner hidden"></div>
+
+    <section class="clinic-banner">
+      <div class="clinic-banner-top">
+        <div class="clinic-id-row">
+          <div class="monogram" id="pMonogram">Q</div>
+          <div>
+            <h2 id="pClinicName">Clinic</h2>
+            <div class="clinic-sub" id="pClinicMeta">—</div>
+          </div>
+        </div>
+        <span class="monogram" style="background:rgba(255,255,255,0.18);color:#fff;font-size:18px;" id="pToken">—</span>
+      </div>
+    </section>
+
+    <article class="card">
+      <h3 id="pTitle">Loading booking...</h3>
+
+      <div class="actions-row" style="margin-top:10px;">
+        <button class="btn soft sm" id="speakBtn" type="button">&#128266; Listen / सुनें</button>
+        <a class="btn ghost sm hidden" id="callClinicLink" href="#">Call clinic</a>
+      </div>
+
+      <div id="pStatusBanner" class="banner">Checking your booking status...</div>
+
+      <div class="stepper" id="pStepper">
+        <div class="step-item" data-step="requested" id="step1">1. Requested</div>
+        <div class="step-item" data-step="confirmed" id="step2">2. Confirmed</div>
+        <div class="step-item" data-step="called" id="step3">3. Your Turn</div>
+        <div class="step-item" data-step="done" id="step4">4. Completed</div>
+      </div>
+
+      <div class="metrics">
+        <div class="metric">
+          <strong id="pAhead">—</strong>
+          <small id="lblAhead">patients ahead</small>
+        </div>
+        <div class="metric">
+          <strong id="pWait">—</strong>
+          <small id="lblApprox">approx. wait*</small>
+        </div>
+        <div class="metric">
+          <strong id="pNowServing">—</strong>
+          <small id="lblNow">now serving</small>
+        </div>
+      </div>
+      <p class="xs muted" id="pWaitNote">*Approximate estimate only. Auto-refreshes every 5 seconds.</p>
+
+      <div class="rule"></div>
+      <div class="small muted" id="pMetaDetails"></div>
+
+      <div class="actions-row hidden" id="pCancelRow">
+        <button class="btn danger sm" id="pCancelBtn" type="button">Cancel my booking</button>
+      </div>
+    </article>
+  </div>
+  <div class="toast" id="toast"></div>
+  <script src="/assets/common.js" defer></script>
+  <script src="/assets/patient.js" defer></script>
+</body>
+</html>

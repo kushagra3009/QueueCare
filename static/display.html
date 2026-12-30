@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0e7c7b">
+  <title>Waiting Room Display | QueueCare</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <div class="tv-wrap">
+    <section class="clinic-banner">
+      <div class="clinic-banner-top">
+        <div class="clinic-id-row">
+          <div class="monogram" id="tvMonogram">Q</div>
+          <div>
+            <h1 id="tvClinicName">Loading clinic...</h1>
+            <div class="clinic-sub" id="tvDoctor">—</div>
+          </div>
+        </div>
+        <div class="nav-links">
+          <button class="lang-btn" id="langToggleBtn" type="button">हिन्दी</button>
+          <button class="btn soft sm" id="soundToggleBtn" type="button">&#128263; Sound OFF</button>
+        </div>
+      </div>
+      <div class="banner-pills">
+        <span class="teal-pill" id="tvOpenPill"><span class="dot"></span>Open now</span>
+        <span class="teal-pill" id="tvHoursPill">&#128339; —</span>
+        <span class="teal-pill" id="tvCodeBadge">Code: —</span>
+      </div>
+    </section>
+
+    <div id="connBanner" class="conn-banner hidden"></div>
+
+    <div class="tv-grid">
+      <article class="card" style="display:grid;place-items:center;padding:34px 24px;">
+        <div class="ring-panel">
+          <div class="ring-label" id="tvNowLabel" style="font-size:15px;">NOW SERVING</div>
+          <div class="ring-circle tv-ring idle" id="tvRing">
+            <span class="ring-value" id="tvToken">—</span>
+          </div>
+          <div class="ring-sub" id="tvPatientName" style="font-size:26px;margin-top:18px;">No patient called</div>
+          <div class="ring-meta" id="tvWaitMeta" style="font-size:16px;margin-top:6px;">—</div>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="panel-head" style="margin-bottom:14px;">
+          <h2 id="tvNextHeading">Up next</h2>
+          <span class="pill" id="tvCountPill">0 waiting</span>
+        </div>
+        <div class="queue-list" id="tvQueueList"></div>
+
+        <div class="tv-qr-card">
+          <img id="tvQrImg" src="" alt="Scan to book">
+          <div>
+            <strong id="tvScanTitle">Scan to book from your phone</strong>
+            <div class="xs muted" id="tvScanSub">Or enter Clinic Code on QueueCare</div>
+            <div class="small" style="font-weight:800;color:var(--teal-deep);margin-top:4px;" id="tvCodeText">Code: —</div>
+          </div>
+        </div>
+      </article>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+  <script src="/assets/common.js" defer></script>
+  <script src="/assets/display.js" defer></script>
+</body>
+</html>

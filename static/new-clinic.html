@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Set Up Clinic | QueueCare</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <div class="wrap narrow">
+    <header class="nav">
+      <a class="logo" href="/"><span class="mark">&#10035;</span><span>QueueCare</span></a>
+      <nav class="nav-links">
+        <button class="lang-btn" id="langToggleBtn" type="button">हिन्दी</button>
+        <a class="btn ghost sm" id="backHomeLink" href="/">Back to home</a>
+      </nav>
+    </header>
+
+    <section class="hero">
+      <div>
+        <div class="kicker" id="ncKicker">Clinic Setup</div>
+        <h1 id="ncHeading">Set up your clinic.</h1>
+        <p id="ncSub">Fill in your clinic details and choose a private 4-digit Staff PIN. Your clinic gets its own unique Clinic Code and web link automatically.</p>
+      </div>
+    </section>
+
+    <article class="card">
+      <form id="createClinicForm" class="form-grid">
+        <div class="field full hidden" id="inviteField">
+          <label for="cInvite" id="lblInvite">Registration invite code</label>
+          <input id="cInvite" class="big-input" autocomplete="off" placeholder="Enter clinic invite code">
+        </div>
+        <div class="field full">
+          <label for="cName" id="lblCName">Clinic name</label>
+          <input id="cName" class="big-input" required minlength="2" maxlength="80" placeholder="Gramin Swasthya Kendra">
+        </div>
+        <div class="field full">
+          <label for="cDoctor" id="lblCDoctor">Doctor / service</label>
+          <input id="cDoctor" required minlength="2" maxlength="100" placeholder="Dr. Asha Verma · General Physician">
+        </div>
+        <div class="field full">
+          <label id="lblCHours">Clinic hours</label>
+          <div id="cHoursPicker"></div>
+        </div>
+        <div class="field">
+          <label for="cPin" id="lblCPin">Create Staff PIN (4 digits)</label>
+          <input id="cPin" type="password" inputmode="numeric" minlength="4" maxlength="4" pattern="[0-9]{4}" required autocomplete="new-password" placeholder="4-digit PIN">
+        </div>
+        <div class="field">
+          <label for="cPinConfirm" id="lblCPinConfirm">Confirm Staff PIN</label>
+          <input id="cPinConfirm" type="password" inputmode="numeric" minlength="4" maxlength="4" pattern="[0-9]{4}" required autocomplete="new-password" placeholder="Re-enter 4-digit PIN">
+        </div>
+
+        <div class="field full">
+          <details class="optional-box">
+            <summary id="lblOptSummary">Optional settings (web link, capacity, WhatsApp)</summary>
+            <p class="xs muted" style="margin:8px 0 0;" id="lblOptNote">A unique 6-digit Clinic Code is generated automatically when your clinic is created.</p>
+            <div class="form-grid" style="margin-top:12px;">
+              <div class="field">
+                <label for="cSlug">Clinic web link name</label>
+                <input id="cSlug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" minlength="2" maxlength="40" placeholder="gramin-swasthya-kendra">
+                <span class="xs muted" id="slugPreview">Link: /c/your-clinic</span>
+              </div>
+              <div class="field">
+                <label for="cWhatsapp">Clinic WhatsApp / phone (optional)</label>
+                <div class="phonebox" id="cWaBox">
+                  <span class="phoneprefix">+91</span>
+                  <input id="cWhatsapp" type="tel" inputmode="numeric" maxlength="10" placeholder="9876543210">
+                </div>
+                <span class="field-error" id="cWaError"></span>
+              </div>
+              <div class="field">
+                <label for="cCapacity">Daily patient limit (1–500)</label>
+                <input id="cCapacity" type="number" min="1" max="500" value="50" required>
+              </div>
+              <div class="field">
+                <label for="cMinutes">Approx. minutes per patient</label>
+                <input id="cMinutes" type="number" min="1" max="180" value="10" required>
+              </div>
+              <div class="field">
+                <label for="cUser">Reception login username</label>
+                <input id="cUser" required pattern="[a-z0-9][a-z0-9_.-]{1,31}" value="reception">
+              </div>
+              <div class="field full">
+                <label for="cDisplay">Staff display name</label>
+                <input id="cDisplay" required minlength="2" maxlength="60" value="Front Desk">
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <div class="field full">
+          <div id="createError" class="field-error"></div>
+          <div class="actions-row">
+            <button class="btn primary" id="createSubmitBtn" type="submit">Create clinic &amp; open reception</button>
+          </div>
+        </div>
+      </form>
+    </article>
+  </div>
+  <div class="toast" id="toast"></div>
+  <script src="/assets/common.js" defer></script>
+  <script src="/assets/portal.js" defer></script>
+</body>
+</html>

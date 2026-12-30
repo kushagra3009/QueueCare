@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0e7c7b">
+  <title>Book a Token | QueueCare</title>
+  <link id="pwaManifest" rel="manifest" href="">
+  <link id="pwaIcon" rel="icon" type="image/svg+xml" href="">
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="nav">
+      <a class="logo" href="/"><span class="mark">&#10035;</span><span>QueueCare</span></a>
+      <nav class="nav-links">
+        <button class="lang-btn" id="langToggleBtn" type="button">हिन्दी</button>
+        <a class="btn soft sm" id="receptionNavLink" href="#">Reception</a>
+        <a class="btn ghost sm" id="allClinicsLink" href="/">Home</a>
+      </nav>
+    </header>
+
+    <div id="connBanner" class="conn-banner hidden"></div>
+
+    <section class="clinic-banner">
+      <div class="clinic-banner-top">
+        <div class="clinic-id-row">
+          <div class="monogram" id="clinicMonogram">Q</div>
+          <div>
+            <h1 id="clinicName">Loading clinic...</h1>
+            <div class="clinic-sub" id="clinicDoctor">—</div>
+          </div>
+        </div>
+      </div>
+      <div class="banner-pills">
+        <span class="teal-pill" id="openStatusBadge"><span class="dot"></span>Open now</span>
+        <span class="teal-pill" id="hoursPill">&#128339; —</span>
+        <span class="teal-pill" id="clinicCodeBadge">Code: —</span>
+      </div>
+    </section>
+
+    <div id="savedDeviceBooking" class="banner info hidden" style="margin-bottom:16px;"></div>
+    <div id="holidayBanner" class="banner danger hidden" style="margin-bottom:16px;"></div>
+
+    <div class="grid-2">
+      <div>
+        <article class="card">
+          <div class="panel-head">
+            <h3 id="formHeading">Book your token</h3>
+            <span class="pill" id="slotsPill">—</span>
+          </div>
+
+          <form id="bookingForm" class="form-grid">
+            <div class="field full">
+              <label for="patientName" id="lblName">Full name</label>
+              <input id="patientName" class="big-input" required minlength="2" maxlength="60" autocomplete="name" placeholder="e.g. Rahul Patil">
+            </div>
+            <div class="field full">
+              <label for="patientPhone" id="lblPhone">Mobile number (+91)</label>
+              <div class="phonebox" id="phoneBox">
+                <span class="phoneprefix">+91</span>
+                <input id="patientPhone" class="big-input" required type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" minlength="10" pattern="[6-9][0-9]{9}" placeholder="9822012345">
+              </div>
+              <span class="field-error" id="phoneError"></span>
+            </div>
+            <div class="field">
+              <label for="patientDay" id="lblDay">Visit date</label>
+              <select id="patientDay" class="big-input"></select>
+            </div>
+            <div class="field hidden" id="shiftField">
+              <label for="patientShift" id="lblShift">Clinic shift</label>
+              <select id="patientShift" class="big-input">
+                <option value="morning">Morning shift / सुबह</option>
+                <option value="evening">Evening shift / शाम</option>
+              </select>
+            </div>
+            <div class="field full">
+              <label for="patientReason" id="lblReason">Reason for visit</label>
+              <select id="patientReason" class="big-input">
+                <option value="General consultation">General check-up / सामान्य जांच</option>
+                <option value="Follow-up">Follow-up / दुबारा दिखाना</option>
+                <option value="Dental appointment">Dental / दांत की जांच</option>
+                <option value="Physiotherapy">Physiotherapy / फिजियोथेरेपी</option>
+                <option value="Skin consultation">Skin / त्वचा रोग</option>
+                <option value="Other">Other / अन्य</option>
+              </select>
+            </div>
+            <div class="field full">
+              <div id="bookingError" class="field-error"></div>
+              <button class="btn wa big-input" style="width:100%;" id="bookingSubmitBtn" type="submit">Book &amp; Get Token</button>
+            </div>
+          </form>
+
+          <div id="bookingResult" class="hidden"></div>
+        </article>
+
+        <div class="steps-strip">
+          <div class="strip-item">
+            <span class="strip-num">1</span>
+            <span id="strip1">Book here</span>
+          </div>
+          <div class="strip-item">
+            <span class="strip-num">2</span>
+            <span id="strip2">Get your token</span>
+          </div>
+          <div class="strip-item">
+            <span class="strip-num">3</span>
+            <span id="strip3">Come when called</span>
+          </div>
+        </div>
+      </div>
+
+      <article class="card">
+        <div class="ring-panel">
+          <div class="ring-label" id="lblNowServing">Now Serving</div>
+          <div class="ring-circle idle" id="publicRingCircle">
+            <span class="ring-value" id="nowServingToken">—</span>
+          </div>
+          <div class="ring-sub" id="nowServingName">No patient called</div>
+          <div class="ring-meta" id="waitSummaryMeta">—</div>
+        </div>
+
+        <div class="rule"></div>
+
+        <div class="panel-head" style="margin-bottom:10px;">
+          <h4 id="lblUpNext">Waiting list</h4>
+          <span class="xs muted" id="pendingHint">0 awaiting approval</span>
+        </div>
+        <div class="queue-list" id="publicQueueList"></div>
+
+        <p class="xs muted" id="waitDisclaimer" style="margin-top:12px;">*Wait times are approximate estimates only. Wait for clinic approval before leaving home.</p>
+      </article>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+  <script src="/assets/common.js" defer></script>
+  <script src="/assets/clinic.js" defer></script>
+</body>
+</html>
