@@ -102,6 +102,7 @@
     $("tabBtnSettings").textContent = hi ? "सेटिंग्स और स्टाफ" : "Settings & Staff";
     $("tabBtnLogs").textContent = hi ? "व्हाट्सएप, SMS और गतिविधि" : "WhatsApp, SMS & Activity";
     $("rNowServingLabel").textContent = hi ? "अभी अंदर हैं" : "NOW SERVING";
+    $("curNotifyBtn").textContent = hi ? "संदेश" : "Notify";
     $("curDoneBtn").textContent = hi ? "पूरा हुआ" : "Finish";
     $("curDetailsBtn").textContent = hi ? "नोट / फीस" : "Note / Fee";
     $("curNoShowBtn").textContent = hi ? "नहीं आए" : "No-show";
@@ -187,10 +188,22 @@
 
   function buildWhatsAppNotifyHref(clinicName, booking, aheadCount, approxMinutes) {
     const digits = String(booking.phone || "").replace(/\D/g, "");
-    const text =
-      `Hi ${booking.name} 👋 Your token is #${booking.token} (${booking.day}).\n` +
-      `${aheadCount} patient(s) ahead of you. ` +
-      `Please reach the clinic in about ${approxMinutes} minutes (approx.). — ${clinicName}`;
+    let text;
+    if (booking.status === "called") {
+      text =
+        `Hi ${booking.name} 👋 It's your turn now! ` +
+        `Token #${booking.token} (${booking.day}) is being called at ${clinicName}. ` +
+        `Please proceed to the clinic.`;
+    } else if (aheadCount === 0) {
+      text =
+        `Hi ${booking.name} 👋 Your token is #${booking.token} (${booking.day}).\n` +
+        `You are next in line! Please reach ${clinicName} shortly.`;
+    } else {
+      text =
+        `Hi ${booking.name} 👋 Your token is #${booking.token} (${booking.day}).\n` +
+        `${aheadCount} patient(s) ahead of you. ` +
+        `Please reach ${clinicName} in about ${approxMinutes} minutes (approx.).`;
+    }
     return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
   }
 
@@ -314,6 +327,7 @@
       $("rCurrentMeta").textContent = `${cur.phone} · ${d.queue.length} ${hi ? "प्रतीक्षा में" : "waiting"}`;
       $("currentActionsRow").classList.remove("hidden");
       $("currentActionsRow").dataset.bookingId = String(cur.id);
+      $("curNotifyBtn").href = buildWhatsAppNotifyHref(cfg.name, cur, 0, 0);
       $("nextPatientBtn").textContent = d.queue.length ? (hi ? "अगला ▶" : "Next ▶") : hi ? "पूरा ✓" : "Finish ✓";
     } else {
       ring.classList.add("idle");
@@ -448,10 +462,10 @@
         `Meta Graph ${wa.graphVersion} (${wa.templateLanguage}) · Templates: ` +
         `${wa.templates.confirmed}, ${wa.templates.called}, ${wa.templates.cancelled}`;
     } else {
-      waPill.className = "pill amber";
-      waPill.textContent = "Local mode";
+      waPill.className = "pill";
+      waPill.textContent = "1-Click WhatsApp";
       $("waConfigDetail").textContent =
-        "Automated Meta Cloud API is not configured yet. Use the green Notify button beside any patient to send a WhatsApp message directly from this device, or set WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID.";
+        "1-Click WhatsApp is active: tap the green Notify button beside the active or waiting patient to open a pre-filled WhatsApp message from this device at ₹0 cost. (Optional: set WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID for automated Cloud API.)";
     }
 
     const sms = d.sms || { configured: false, provider: "unconfigured" };
