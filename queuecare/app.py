@@ -136,10 +136,11 @@ class QueueCareApplication:
 
             def setup(self) -> None:
                 super().setup()
-                try:
-                    self.request.settimeout(15)
-                except OSError:
-                    pass
+                if hasattr(self.request, "settimeout"):
+                    try:
+                        self.request.settimeout(15)
+                    except (OSError, AttributeError):
+                        pass
 
             def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
                 pass
@@ -222,6 +223,7 @@ class QueueCareApplication:
                     "whatsappConfigured": self.whatsapp.is_configured,
                     "smsConfigured": self.sms.is_configured,
                     "inviteRequired": bool(self.config.setup_key),
+                    "sseEnabled": self.config.sse_enabled,
                 },
             )
         if path == "/api/clinics/creation-policy":
@@ -877,6 +879,9 @@ class QueueCareApplication:
         }
 
     def _send_sse(self, handler: BaseHTTPRequestHandler, slug: str) -> None:
+        if not self.config.sse_enabled:
+            self._send_bytes(handler, 204, b"", "text/plain; charset=utf-8")
+            return
         handler.send_response(200)
         handler.send_header("Content-Type", "text/event-stream; charset=utf-8")
         handler.send_header("Cache-Control", "no-cache")

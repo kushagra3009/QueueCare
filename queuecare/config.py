@@ -65,6 +65,7 @@ class AppConfig:
     setup_key: str = ""
     trust_proxy: bool = False
     secure_cookies: bool = False
+    sse_enabled: bool = True
 
     @classmethod
     def from_env(cls, root_dir: Path) -> "AppConfig":
@@ -100,6 +101,7 @@ class AppConfig:
             timeout_seconds=max(2, min(30, int(os.environ.get("SMS_TIMEOUT_SECONDS", "10")))),
         )
 
+        is_vercel = bool(os.environ.get("VERCEL", "").strip())
         default_host = "0.0.0.0" if os.environ.get("RENDER") else "127.0.0.1"
         return cls(
             root_dir=root_dir.resolve(),
@@ -127,6 +129,7 @@ class AppConfig:
             sms=sms,
             database_url=os.environ.get("DATABASE_URL", "").strip(),
             setup_key=os.environ.get("QUEUECARE_SETUP_KEY", "").strip(),
-            trust_proxy=_env_bool("QUEUECARE_TRUST_PROXY", False),
-            secure_cookies=_env_bool("QUEUECARE_SECURE_COOKIES", False),
+            trust_proxy=_env_bool("QUEUECARE_TRUST_PROXY", is_vercel),
+            secure_cookies=_env_bool("QUEUECARE_SECURE_COOKIES", is_vercel),
+            sse_enabled=_env_bool("QUEUECARE_SSE_ENABLED", not is_vercel),
         )

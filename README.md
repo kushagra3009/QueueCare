@@ -4,7 +4,8 @@ QueueCare is a multi-clinic patient queue and reception management web applicati
 
 ## Architecture
 
-- `server.py` — Application entrypoint (`create_app()` and `main()`).
+- `api/index.py` & `vercel.json` — Vercel Python serverless entrypoint and rewrite rules (`VERCEL=1` disables in-memory SSE so clients automatically fall back to polling every 8–10s).
+- `server.py` — Local/Render entrypoint (`create_app()` and `main()`).
 - `queuecare/` — Backend package:
   - `config.py` — Environment configuration (`PORT`, `QUEUECARE_HOST`, `DATABASE_URL`, `QUEUECARE_DATA_DIR`, `QUEUECARE_SETUP_KEY`, `QUEUECARE_TRUST_PROXY`, `QUEUECARE_SECURE_COOKIES`, rate limits, WhatsApp & SMS settings). Automatically defaults host to `0.0.0.0` when `RENDER` is set.
   - `validation.py` — Strict input validation with structured `errorCode` keys, fixed `+91` Indian mobile validation (`[6-9]\d{9}`), slug safety, visit-date range validation, shift & fee validation, and 4-digit PIN strength rules.
@@ -57,10 +58,20 @@ To enable automated WhatsApp Cloud API notifications, set:
 To enable automated SMS fallback for feature-phone patients, set:
 - `SMS_WEBHOOK_URL`, `SMS_API_KEY`, and optional `SMS_SENDER_ID` (`QUECAR`), `SMS_PROVIDER`.
 
-## Free Cloud Deployment (Render + Neon PostgreSQL, ₹0)
+## Free Cloud Deployment (Vercel or Render + Neon PostgreSQL, ₹0)
 
-To host QueueCare permanently on the internet without paying or losing data when a free container restarts, use **Neon** (free PostgreSQL database, no credit card) + **Render** (free Python web service via `render.yaml`, no credit card):
+To host QueueCare permanently on the internet without paying or losing data when a serverless function or container restarts, pair **Neon** (free PostgreSQL database, no credit card) with either **Vercel** or **Render**:
 
+### Option A: Vercel (Hobby) + Neon PostgreSQL
+1. Create a free PostgreSQL database at [neon.tech](https://neon.tech) and copy its **pooled** `DATABASE_URL` connection string (`postgresql://...`).
+2. Import this GitHub repository in [vercel.com](https://vercel.com) (Vercel reads `api/index.py`, `vercel.json`, and `requirements.txt` automatically).
+3. Add Environment Variables in Vercel → **Settings → Environment Variables**:
+   - `DATABASE_URL` = your Neon pooled connection string
+   - `QUEUECARE_SETUP_KEY` = a strong invite secret for `/new-clinic`
+   - (`QUEUECARE_TRUST_PROXY=1`, `QUEUECARE_SECURE_COOKIES=1`, and polling fallback instead of SSE are enabled automatically when `VERCEL` is set.)
+4. Deploy. Static assets, pages, and `/c/<slug>/api/*` routes are handled by `api/index.py`, and live screens refresh via 8–10s polling.
+
+### Option B: Render (Free Blueprint) + Neon PostgreSQL
 1. Create a free PostgreSQL database at [neon.tech](https://neon.tech) and copy its pooled/direct `DATABASE_URL` connection string (`postgresql://...`).
 2. Create a free account at [render.com](https://render.com), connect your GitHub repository, and choose **New → Blueprint** (it reads `render.yaml` and `requirements.txt` automatically).
 3. Paste your Neon `DATABASE_URL` when Render prompts for it, and deploy.

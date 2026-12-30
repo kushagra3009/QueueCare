@@ -384,6 +384,9 @@
       });
       es.onerror = () => {
         open = false;
+        if (typeof EventSource !== "undefined" && es.readyState === EventSource.CLOSED) {
+          es.close();
+        }
       };
     } catch {
       open = false;

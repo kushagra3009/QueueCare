@@ -871,5 +871,5 @@
     if (!document.hidden && state.signedIn && !sse.isOpen()) {
       loadDashboard();
     }
-  }, 20000);
+  }, 10000);
 })();

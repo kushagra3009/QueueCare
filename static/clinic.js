@@ -350,5 +350,5 @@
   const sse = subscribeClinicEvents(slug, refresh);
   setInterval(() => {
     if (!document.hidden && !sse.isOpen()) refresh();
-  }, 20000);
+  }, 10000);
 })();
