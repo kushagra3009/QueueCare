@@ -1,5 +1,5 @@
 /* Lightweight QueueCare static shell Service Worker (never caches API/patient data) */
-const CACHE_NAME = "queuecare-shell-v1";
+const CACHE_NAME = "queuecare-shell-v2";
 const SHELL_ASSETS = [
   "/assets/styles.css",
   "/assets/common.js",
@@ -36,14 +36,17 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   event.respondWith(
-    fetch(event.request)
-      .then((resp) => {
-        if (resp.ok) {
-          const clone = resp.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(event.request, clone)).catch(() => {});
-        }
-        return resp;
-      })
-      .catch(() => caches.match(event.request))
+    caches.match(event.request).then((cached) => {
+      const net = fetch(event.request)
+        .then((resp) => {
+          if (resp.ok) {
+            const clone = resp.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(event.request, clone)).catch(() => {});
+          }
+          return resp;
+        })
+        .catch(() => cached);
+      return cached || net;
+    })
   );
 });

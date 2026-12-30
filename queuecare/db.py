@@ -307,6 +307,16 @@ class ClinicStore:
             raise NotFoundError("Clinic configuration is missing.")
         return row
 
+    def get_clinic_meta(self) -> dict[str, object]:
+        with self._read() as conn:
+            cfg = self._get_config_row(conn)
+            return {
+                "name": str(cfg["name"]),
+                "doctor": str(cfg["doctor"]),
+                "hours": str(cfg["hours"]),
+                "whatsapp": str(cfg["whatsapp"]),
+            }
+
     def is_configured(self) -> bool:
         with self._read() as conn:
             row = conn.execute(

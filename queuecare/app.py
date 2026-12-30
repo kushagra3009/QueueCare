@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import queue as queue_mod
 import re
+import traceback
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
@@ -192,6 +193,7 @@ class QueueCareApplication:
                 handler, exc.status_code, {"error": str(exc), "errorCode": exc.error_code}
             )
         except Exception:
+            traceback.print_exc()
             self._send_json(
                 handler,
                 500,
@@ -255,8 +257,8 @@ class QueueCareApplication:
         m_manifest = re.fullmatch(r"/c/([^/]+)/manifest\.webmanifest", path)
         if m_manifest:
             store = self.registry.get_clinic_store(m_manifest.group(1))
-            pub = store.get_public_state()
-            clinic_name = str(pub["config"]["name"])  # type: ignore[index]
+            meta = store.get_clinic_meta()
+            clinic_name = str(meta["name"])
             manifest = {
                 "name": clinic_name,
                 "short_name": clinic_name[:18],
@@ -279,13 +281,14 @@ class QueueCareApplication:
                 200,
                 json.dumps(manifest, ensure_ascii=False).encode("utf-8"),
                 "application/manifest+json; charset=utf-8",
+                cache_control="public, max-age=3600",
             )
 
         m_icon = re.fullmatch(r"/c/([^/]+)/icon\.svg", path)
         if m_icon:
             store = self.registry.get_clinic_store(m_icon.group(1))
-            pub = store.get_public_state()
-            clinic_name = str(pub["config"]["name"])  # type: ignore[index]
+            meta = store.get_clinic_meta()
+            clinic_name = str(meta["name"])
             letter = re.sub(r"[^A-Za-z0-9]", "", clinic_name)[:1].upper() or "Q"
             svg = (
                 '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">'
@@ -295,7 +298,7 @@ class QueueCareApplication:
                 f"{letter}</text></svg>"
             )
             return self._send_bytes(
-                handler, 200, svg.encode("utf-8"), "image/svg+xml", cache_control="no-cache"
+                handler, 200, svg.encode("utf-8"), "image/svg+xml", cache_control="public, max-age=3600"
             )
 
         m_qr = re.fullmatch(r"/c/([^/]+)/qr\.svg", path)
@@ -304,7 +307,7 @@ class QueueCareApplication:
             target_url = self._clinic_public_url(handler, store.slug)
             svg = render_qr_svg(target_url)
             return self._send_bytes(
-                handler, 200, svg.encode("utf-8"), "image/svg+xml", cache_control="no-cache"
+                handler, 200, svg.encode("utf-8"), "image/svg+xml", cache_control="public, max-age=300"
             )
 
         # Clinic-scoped HTML pages

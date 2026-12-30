@@ -8,6 +8,7 @@ import csv
 from datetime import datetime
 import io
 from pathlib import Path
+import queue
 import re
 import secrets
 import sqlite3
@@ -58,7 +59,106 @@ def _default_pg_connector(dsn: str) -> Any:
         raise RuntimeError(
             "PostgreSQL backend requires 'psycopg[binary]'. Run: pip install -r requirements.txt"
         ) from exc
-    return psycopg.connect(dsn, row_factory=dict_row, connect_timeout=10)
+    return psycopg.connect(
+        dsn,
+        row_factory=dict_row,
+        connect_timeout=10,
+        prepare_threshold=None,
+    )
+
+
+class _PgConnectionPool:
+    """Thread-safe LIFO pool reusing warm psycopg connections for Neon/PgBouncer."""
+
+    def __init__(self, dsn: str, max_size: int = 6) -> None:
+        self._dsn = dsn
+        self._pool: queue.LifoQueue[tuple[Any, float]] = queue.LifoQueue(maxsize=max_size)
+
+    @staticmethod
+    def _is_poolable(conn: Any) -> bool:
+        return hasattr(conn, "broken") and hasattr(conn, "closed")
+
+    @staticmethod
+    def _close_quietly(conn: Any) -> None:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+    @contextmanager
+    def borrow(self, connector: ConnectorFn) -> Iterator[Any]:
+        conn = None
+        while True:
+            try:
+                candidate, last_used = self._pool.get_nowait()
+            except queue.Empty:
+                break
+            if getattr(candidate, "closed", False) or getattr(candidate, "broken", False):
+                self._close_quietly(candidate)
+                continue
+            if (time.monotonic() - last_used) > 90.0:
+                try:
+                    with candidate.cursor() as cur:
+                        cur.execute("SELECT 1")
+                    candidate.commit()
+                    conn = candidate
+                    break
+                except Exception:
+                    self._close_quietly(candidate)
+                    continue
+            conn = candidate
+            break
+
+        if conn is None:
+            conn = connector(self._dsn)
+
+        discard = False
+        try:
+            yield conn
+        except Exception as exc:
+            # Keep connection if it was only an application-level domain error rolled back by `with conn:`
+            if not isinstance(exc, (StoreError, ValidationError)):
+                discard = True
+            raise
+        finally:
+            if (
+                discard
+                or not self._is_poolable(conn)
+                or getattr(conn, "closed", False)
+                or getattr(conn, "broken", False)
+            ):
+                self._close_quietly(conn)
+            else:
+                try:
+                    self._pool.put_nowait((conn, time.monotonic()))
+                except queue.Full:
+                    self._close_quietly(conn)
+
+
+_POOL_LOCK = threading.Lock()
+_POOLS: dict[str, _PgConnectionPool] = {}
+
+
+def _get_pool(dsn: str) -> _PgConnectionPool:
+    with _POOL_LOCK:
+        pool = _POOLS.get(dsn)
+        if pool is None:
+            pool = _PgConnectionPool(dsn)
+            _POOLS[dsn] = pool
+        return pool
+
+
+@contextmanager
+def _open_pg_conn(dsn: str, connector: ConnectorFn | None) -> Iterator[Any]:
+    if connector is not None:
+        conn = connector(dsn)
+        try:
+            yield conn
+        finally:
+            conn.close()
+        return
+    with _get_pool(dsn).borrow(_default_pg_connector) as conn:
+        yield conn
 
 
 def _schema_for_slug(slug: str) -> str:
@@ -115,13 +215,12 @@ class PgRateLimiter:
     ) -> None:
         self._dsn = dsn
         self._window = window_seconds
-        self._connect = connector or _default_pg_connector
+        self._connector = connector
         self._lock = threading.Lock()
         self._init_tables()
 
     def _init_tables(self) -> None:
-        conn = self._connect(self._dsn)
-        try:
+        with _open_pg_conn(self._dsn, self._connector) as conn:
             with conn:
                 with conn.cursor() as cur:
                     cur.execute(
@@ -133,8 +232,6 @@ class PgRateLimiter:
                     cur.execute(
                         "CREATE TABLE IF NOT EXISTS public.rate_lockouts (key TEXT PRIMARY KEY, until_ts DOUBLE PRECISION NOT NULL, strikes INTEGER NOT NULL DEFAULT 0)"
                     )
-        finally:
-            conn.close()
 
     def check_and_record(
         self,
@@ -148,8 +245,7 @@ class PgRateLimiter:
         now = time.time()
         cutoff = now - win
         with self._lock:
-            conn = self._connect(self._dsn)
-            try:
+            with _open_pg_conn(self._dsn, self._connector) as conn:
                 with conn:
                     with conn.cursor() as cur:
                         cur.execute(
@@ -178,8 +274,6 @@ class PgRateLimiter:
                                 (key, now),
                             )
                         return True, 0
-            finally:
-                conn.close()
 
     def is_limited(
         self, key: str, *, max_attempts: int, window_seconds: int | None = None
@@ -201,8 +295,7 @@ class PgRateLimiter:
         now = time.time()
         cutoff = now - win
         with self._lock:
-            conn = self._connect(self._dsn)
-            try:
+            with _open_pg_conn(self._dsn, self._connector) as conn:
                 with conn:
                     with conn.cursor() as cur:
                         cur.execute(
@@ -240,22 +333,17 @@ class PgRateLimiter:
                             )
                             return True, int(lock_duration)
                         return False, 0
-            finally:
-                conn.close()
 
     def record(self, key: str) -> None:
         self.check_and_record(key, max_attempts=10**9, record=True)
 
     def reset(self, key: str) -> None:
         with self._lock:
-            conn = self._connect(self._dsn)
-            try:
+            with _open_pg_conn(self._dsn, self._connector) as conn:
                 with conn:
                     with conn.cursor() as cur:
                         cur.execute("DELETE FROM public.rate_limits WHERE key = %s", (key,))
                         cur.execute("DELETE FROM public.rate_lockouts WHERE key = %s", (key,))
-            finally:
-                conn.close()
 
 
 class PgClinicStore:
@@ -277,19 +365,18 @@ class PgClinicStore:
         self._quoted_schema = _quote_ident(schema_name)
         self.session_ttl_seconds = session_ttl_seconds
         self.default_timezone = default_timezone
-        self._connect = connector or _default_pg_connector
+        self._connector = connector
         self._lock = threading.RLock()
+        self._meta_cache: tuple[dict[str, object], float] | None = None
+        self._auto_close_cache: tuple[str, float] | None = None
 
     @contextmanager
     def _tx(self) -> Iterator[Any]:
-        conn = self._connect(self._dsn)
-        try:
+        with _open_pg_conn(self._dsn, self._connector) as conn:
             with conn:
                 with conn.cursor() as cur:
                     cur.execute(f"SET LOCAL search_path TO {self._quoted_schema}")
                     yield cur
-        finally:
-            conn.close()
 
     def initialize_schema(
         self,
@@ -304,8 +391,7 @@ class PgClinicStore:
     ) -> None:
         tz = timezone_name or self.default_timezone
         now_ts = _now()
-        conn = self._connect(self._dsn)
-        try:
+        with _open_pg_conn(self._dsn, self._connector) as conn:
             with conn:
                 with conn.cursor() as cur:
                     cur.execute(f"CREATE SCHEMA IF NOT EXISTS {self._quoted_schema}")
@@ -429,8 +515,6 @@ class PgClinicStore:
                         )
                         """
                     )
-        finally:
-            conn.close()
 
     def _audit(
         self,
@@ -458,7 +542,15 @@ class PgClinicStore:
             raise NotFoundError("Clinic configuration is missing.")
         return row
 
-    def _auto_close_past(self, cur: Any, today: str) -> None:
+    def _auto_close_past(self, cur: Any, today: str, *, force: bool = False) -> None:
+        now_mono = time.monotonic()
+        if (
+            not force
+            and self._auto_close_cache is not None
+            and self._auto_close_cache[0] == today
+            and (now_mono - self._auto_close_cache[1]) < 300.0
+        ):
+            return
         cur.execute(
             """
             UPDATE bookings
@@ -477,6 +569,25 @@ class PgClinicStore:
                 action="auto_closed_past_bookings",
                 detail=f"Auto-closed {count} past booking(s) before {today}",
             )
+        self._auto_close_cache = (today, now_mono)
+
+    def get_clinic_meta(self) -> dict[str, object]:
+        now_mono = time.monotonic()
+        if self._meta_cache and (now_mono - self._meta_cache[1]) < 60.0:
+            return dict(self._meta_cache[0])
+        with self._tx() as cur:
+            cur.execute("SELECT name, doctor, hours, whatsapp FROM clinic_config WHERE id = 1")
+            row = cur.fetchone()
+            if not row:
+                raise NotFoundError("Clinic configuration is missing.")
+            meta: dict[str, object] = {
+                "name": str(row["name"]),
+                "doctor": str(row["doctor"]),
+                "hours": str(row["hours"]),
+                "whatsapp": str(row["whatsapp"]),
+            }
+        self._meta_cache = (meta, now_mono)
+        return dict(meta)
 
     def is_configured(self) -> bool:
         with self._tx() as cur:
@@ -1311,10 +1422,10 @@ class PgClinicStore:
                 UPDATE bookings
                 SET status = %s, updated_at = %s, decided_by = %s,
                     notes = CASE WHEN %s != '' THEN %s ELSE notes END,
-                    fee_status = CASE WHEN %s IS NOT NULL THEN %s ELSE fee_status END
+                    fee_status = COALESCE(CAST(%s AS TEXT), fee_status)
                 WHERE id = %s
                 """,
-                (next_status, now_ts, int(staff["id"]), clean_note, clean_note, clean_fee, clean_fee or "", booking_id),
+                (next_status, now_ts, int(staff["id"]), clean_note, clean_note, clean_fee, booking_id),
             )
             self._audit(
                 cur,
@@ -1545,6 +1656,7 @@ class PgClinicStore:
                 action="settings_updated",
                 detail=f"capacity={capacity}, approx_min={minutes_per_patient}, open={is_open}",
             )
+        self._meta_cache = None
 
     def record_notification(self, *, booking_id: int, event_type: str, result: WhatsAppResult) -> None:
         with self._tx() as cur:
@@ -1597,13 +1709,13 @@ class PgRegistryStore:
         self._dsn = dsn
         self.session_ttl_seconds = session_ttl_seconds
         self.default_timezone = default_timezone
-        self._connect = connector or _default_pg_connector
+        self._connector = connector
         self._lock = threading.RLock()
         self._stores: OrderedDict[str, PgClinicStore] = OrderedDict()
+        self._codes: dict[str, str] = {}
 
     def initialize(self) -> None:
-        conn = self._connect(self._dsn)
-        try:
+        with _open_pg_conn(self._dsn, self._connector) as conn:
             with conn:
                 with conn.cursor() as cur:
                     cur.execute(
@@ -1621,8 +1733,6 @@ class PgRegistryStore:
                     cur.execute(
                         "CREATE UNIQUE INDEX IF NOT EXISTS idx_pg_clinics_code ON public.clinics(clinic_code) WHERE clinic_code IS NOT NULL"
                     )
-        finally:
-            conn.close()
 
     def _generate_unique_code(self, cur: Any) -> str:
         for _ in range(50):
@@ -1634,8 +1744,7 @@ class PgRegistryStore:
 
     def lookup_clinic(self, query_raw: str) -> dict[str, object] | None:
         kind, value = validate_clinic_lookup(query_raw)
-        conn = self._connect(self._dsn)
-        try:
+        with _open_pg_conn(self._dsn, self._connector) as conn:
             with conn:
                 with conn.cursor() as cur:
                     if kind == "code":
@@ -1649,22 +1758,28 @@ class PgRegistryStore:
                             (value,),
                         )
                     row = cur.fetchone()
-        finally:
-            conn.close()
         if not row:
             return None
+        slug = str(row["slug"])
+        code = str(row["clinic_code"] or "")
+        if code:
+            with self._lock:
+                self._codes[slug] = code
         return {
-            "slug": str(row["slug"]),
+            "slug": slug,
             "name": str(row["name"]),
-            "clinicCode": str(row["clinic_code"] or ""),
-            "url": f"/c/{row['slug']}",
-            "receptionUrl": f"/c/{row['slug']}/reception",
+            "clinicCode": code,
+            "url": f"/c/{slug}",
+            "receptionUrl": f"/c/{slug}/reception",
             "createdAt": int(row["created_at"]),
         }
 
     def get_clinic_code(self, slug: str) -> str:
-        conn = self._connect(self._dsn)
-        try:
+        with self._lock:
+            cached_code = self._codes.get(slug)
+        if cached_code:
+            return cached_code
+        with _open_pg_conn(self._dsn, self._connector) as conn:
             with conn:
                 with conn.cursor() as cur:
                     cur.execute(
@@ -1672,21 +1787,20 @@ class PgRegistryStore:
                         (slug,),
                     )
                     row = cur.fetchone()
-                    return str(row["clinic_code"] or "") if row else ""
-        finally:
-            conn.close()
+                    code = str(row["clinic_code"] or "") if row else ""
+        if code:
+            with self._lock:
+                self._codes[slug] = code
+        return code
 
     def list_default_hint(self) -> dict[str, object] | None:
-        conn = self._connect(self._dsn)
-        try:
+        with _open_pg_conn(self._dsn, self._connector) as conn:
             with conn:
                 with conn.cursor() as cur:
                     cur.execute(
                         "SELECT slug, name, clinic_code FROM public.clinics WHERE active = 1 ORDER BY created_at ASC LIMIT 1"
                     )
                     row = cur.fetchone()
-        finally:
-            conn.close()
         if not row:
             return None
         return {
@@ -1717,16 +1831,13 @@ class PgRegistryStore:
         schema_name = _schema_for_slug(slug)
 
         with self._lock:
-            conn = self._connect(self._dsn)
-            try:
+            with _open_pg_conn(self._dsn, self._connector) as conn:
                 with conn:
                     with conn.cursor() as cur:
                         cur.execute("SELECT 1 FROM public.clinics WHERE slug = %s", (slug,))
                         if cur.fetchone():
                             raise ConflictError("That clinic URL slug is already in use.")
                         clinic_code = self._generate_unique_code(cur)
-            finally:
-                conn.close()
 
             store = PgClinicStore(
                 slug=slug,
@@ -1734,7 +1845,7 @@ class PgRegistryStore:
                 schema_name=schema_name,
                 session_ttl_seconds=self.session_ttl_seconds,
                 default_timezone=self.default_timezone,
-                connector=self._connect,
+                connector=self._connector,
             )
             store.initialize_schema(
                 clinic_name=clinic_name,
@@ -1748,8 +1859,7 @@ class PgRegistryStore:
             auth_result = store.setup_first_staff(
                 username=username, display_name=owner_display_name, pin=validated_pin
             )
-            conn2 = self._connect(self._dsn)
-            try:
+            with _open_pg_conn(self._dsn, self._connector) as conn2:
                 with conn2:
                     with conn2.cursor() as cur:
                         cur.execute(
@@ -1759,9 +1869,8 @@ class PgRegistryStore:
                             """,
                             (slug, clinic_name, schema_name, clinic_code, _now()),
                         )
-            finally:
-                conn2.close()
             self._stores[slug] = store
+            self._codes[slug] = clinic_code
             while len(self._stores) > 128:
                 self._stores.popitem(last=False)
 
@@ -1775,13 +1884,10 @@ class PgRegistryStore:
         }
 
     def update_clinic_name_in_registry(self, slug: str, name: str) -> None:
-        conn = self._connect(self._dsn)
-        try:
+        with _open_pg_conn(self._dsn, self._connector) as conn:
             with conn:
                 with conn.cursor() as cur:
                     cur.execute("UPDATE public.clinics SET name = %s WHERE slug = %s", (name, slug))
-        finally:
-            conn.close()
 
     def get_clinic_store(self, slug_raw: str) -> PgClinicStore:
         try:
@@ -1794,17 +1900,14 @@ class PgRegistryStore:
             if cached:
                 self._stores.move_to_end(slug)
                 return cached
-            conn = self._connect(self._dsn)
-            try:
+            with _open_pg_conn(self._dsn, self._connector) as conn:
                 with conn:
                     with conn.cursor() as cur:
                         cur.execute(
-                            "SELECT schema_name FROM public.clinics WHERE slug = %s AND active = 1",
+                            "SELECT schema_name, clinic_code FROM public.clinics WHERE slug = %s AND active = 1",
                             (slug,),
                         )
                         row = cur.fetchone()
-            finally:
-                conn.close()
             if not row:
                 raise NotFoundError("Clinic not found.")
             store = PgClinicStore(
@@ -1813,9 +1916,11 @@ class PgRegistryStore:
                 schema_name=str(row["schema_name"]),
                 session_ttl_seconds=self.session_ttl_seconds,
                 default_timezone=self.default_timezone,
-                connector=self._connect,
+                connector=self._connector,
             )
             self._stores[slug] = store
+            if row.get("clinic_code"):
+                self._codes[slug] = str(row["clinic_code"])
             while len(self._stores) > 128:
                 self._stores.popitem(last=False)
             return store
