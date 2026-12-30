@@ -1,49 +1,14 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "mkdir -p public/assets && cp static/*.css static/*.js public/assets/ && cp static/sw.js public/sw.js && cp static/index.html public/index.html && cp static/new-clinic.html public/new-clinic.html",
-  "outputDirectory": "public",
-  "cleanUrls": true,
   "functions": {
     "api/index.py": {
-      "excludeFiles": "{tests/**,.pytest_cache/**,backups/**,data/**,deploy/**,docs/**,public/**,scripts/**,*.sqlite3*}"
+      "excludeFiles": "{tests/**,.pytest_cache/**,backups/**,data/**,deploy/**,docs/**,scripts/**,*.sqlite3*}"
     }
   },
-  "headers": [
-    {
-      "source": "/assets/(.*)",
-      "headers": [
-        { "key": "Cache-Control", "value": "public, max-age=3600, stale-while-revalidate=86400" },
-        { "key": "X-Content-Type-Options", "value": "nosniff" }
-      ]
-    },
-    {
-      "source": "/sw.js",
-      "headers": [
-        { "key": "Service-Worker-Allowed", "value": "/" },
-        { "key": "Cache-Control", "value": "no-cache" }
-      ]
-    },
-    {
-      "source": "/(.*)",
-      "headers": [
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "X-Frame-Options", "value": "DENY" },
-        { "key": "Referrer-Policy", "value": "no-referrer" }
-      ]
-    }
-  ],
   "rewrites": [
     {
-      "source": "/c/(.*)",
-      "destination": "/api/index?__qc_path=/c/$1"
-    },
-    {
-      "source": "/api/(.*)",
-      "destination": "/api/index?__qc_path=/api/$1"
-    },
-    {
-      "source": "/patient/(.*)",
-      "destination": "/api/index?__qc_path=/patient/$1"
+      "source": "/(.*)",
+      "destination": "/api/index?__qc_path=/$1"
     }
   ]
 }

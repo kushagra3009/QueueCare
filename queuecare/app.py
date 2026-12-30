@@ -211,7 +211,12 @@ class QueueCareApplication:
         if path in ("/new-clinic", "/new-clinic.html"):
             return self._send_static(handler, "new-clinic.html", "text/html; charset=utf-8")
         if path == "/sw.js":
-            return self._send_asset(handler, "sw.js", extra_headers={"Service-Worker-Allowed": "/"})
+            return self._send_asset(
+                handler,
+                "sw.js",
+                cache_control="no-cache",
+                extra_headers={"Service-Worker-Allowed": "/"},
+            )
         if path.startswith("/assets/"):
             rel = path.removeprefix("/assets/")
             return self._send_asset(handler, rel)
@@ -1030,6 +1035,7 @@ class QueueCareApplication:
         handler: BaseHTTPRequestHandler,
         rel_path: str,
         *,
+        cache_control: str = "public, max-age=3600, stale-while-revalidate=86400",
         extra_headers: dict[str, str] | None = None,
     ) -> None:
         if not rel_path or "/" in rel_path or "\\" in rel_path or rel_path.startswith("."):
@@ -1045,7 +1051,7 @@ class QueueCareApplication:
             200,
             target.read_bytes(),
             mime,
-            cache_control="no-cache",
+            cache_control=cache_control,
             extra_headers=extra_headers,
         )
 
@@ -1055,7 +1061,13 @@ class QueueCareApplication:
         target = (self.static_dir / filename).resolve()
         if target.parent != self.static_dir or not target.is_file():
             raise NotFoundError("Page not found.", "ERR_NOT_FOUND")
-        self._send_bytes(handler, 200, target.read_bytes(), content_type)
+        self._send_bytes(
+            handler,
+            200,
+            target.read_bytes(),
+            content_type,
+            cache_control="public, max-age=300, stale-while-revalidate=3600",
+        )
 
     def _send_not_found_html(self, handler: BaseHTTPRequestHandler, message: str) -> None:
         safe_msg = (
